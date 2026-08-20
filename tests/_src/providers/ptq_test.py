@@ -141,6 +141,12 @@ class PtqTest(parameterized.TestCase):
     jax.tree.map(lambda *_: ..., quantized_params, ptq_abs_params)
     # Ensure that the model can be called.
     ptq_dense.apply({"params": quantized_params}, model_input)
+    # Reusing the full saved variable tree (which still contains the frozen
+    # quant_stats) in a read-only apply should also work.
+    ptq_dense.apply(
+        {"params": quantized_params, "quant_stats": quant_stats},
+        model_input,
+    )
 
   def test_nnx_ptq(self):
     mesh = jax.make_mesh(

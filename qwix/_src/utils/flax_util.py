@@ -136,7 +136,12 @@ def get_and_delete_variable(collection: str, name: str) -> Any | None:
   if isinstance(module, nn.Module):
     assert module.scope is not None
     if module.has_variable(collection, name):
-      return module.scope._mutable_collection(collection).pop(name)  # pylint: disable=protected-access
+      if module.is_mutable_collection(collection):
+        return module.scope._mutable_collection(collection).pop(name)  # pylint: disable=protected-access
+      # If the collection is not mutable (e.g., frozen quant_stats supplied to
+      # a read-only apply), the variable cannot be deleted. Return its value so
+      # that it can still be used for calibration.
+      return module.get_variable(collection, name)
     return None
   elif isinstance(module, nnx.Module):
     quant_stat = getattr(module, name, None)

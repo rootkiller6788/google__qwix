@@ -82,6 +82,33 @@ class FlaxUtilTest(parameterized.TestCase):
         variables["quant_stats"]["test_var"], jnp.ones((4, 5), jnp.float32)
     )
 
+  def test_get_and_delete_variable_linen(self):
+    class Foo(nn.Module):
+
+      @nn.compact
+      def __call__(self, x):
+        value = flax_util.get_and_delete_variable(
+            "quant_stats", "test_var"
+        )
+        return x, value
+
+    foo = Foo()
+    variables = {
+        "quant_stats": {"test_var": jnp.ones((4, 5), jnp.float32)},
+    }
+    # A frozen (non-mutable) quant_stats collection should be readable without
+    # raising and without being deleted.
+    x, value = foo.apply(variables, jnp.ones((1, 4)))
+    np.testing.assert_array_equal(x, jnp.ones((1, 4)))
+    np.testing.assert_array_equal(value, jnp.ones((4, 5), jnp.float32))
+    # With a mutable collection, the variable is consumed (deleted).
+    (x, value), new_vars = foo.apply(
+        variables, jnp.ones((1, 4)), mutable=["quant_stats"]
+    )
+    np.testing.assert_array_equal(x, jnp.ones((1, 4)))
+    np.testing.assert_array_equal(value, jnp.ones((4, 5), jnp.float32))
+    self.assertNotIn("test_var", new_vars["quant_stats"])
+
   def test_get_or_create_variable_nnx(self):
     class Foo(nnx.Module):
 
